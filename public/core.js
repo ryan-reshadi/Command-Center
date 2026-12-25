@@ -20,7 +20,7 @@ export function plan(tasks,profiles,capacity=120,start=new Date(),days=7){
 export function icsEscape(s){return String(s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}
 export function ics(schedule){let events=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Academic Command Center//Planner//EN','CALSCALE:GREGORIAN'];
  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
- for(const day of schedule){let m=16*60;for(const b of day.blocks){let start=m;m+=b.duration;const t=v=>day.date.replace(/-/g,'')+'T'+String(Math.floor(v/60)).padStart(2,'0')+String(v%60).padStart(2,'0')+'00';events.push('BEGIN:VEVENT','UID:'+day.date+'-'+b.id+'-'+start+'@academic-command-center','DTSTAMP:'+stamp,'DTSTART:'+t(start),'DTEND:'+t(m),'SUMMARY:'+icsEscape(b.title),'DESCRIPTION:'+icsEscape(b.course+' · planned study block'),'END:VEVENT')}}
+ for(const day of schedule){let m=16*60;for(const b of day.blocks){let start=m;m+=b.duration;const t=v=>day.date.replace(/-/g,'')+'T'+String(Math.floor(v/60)).padStart(2,'0')+String(v%60).padStart(2,'0')+'00';events.push('BEGIN:VEVENT','UID:'+icsEscape(day.date+'-'+b.id+'-'+(b.start||start)+'@academic-command-center'),'DTSTAMP:'+stamp,'DTSTART:'+(b.start?day.date.replace(/-/g,'')+'T'+b.start.replace(':','')+'00':t(start)),'DTEND:'+(b.end?day.date.replace(/-/g,'')+'T'+b.end.replace(':','')+'00':t(m)),'SUMMARY:'+icsEscape(b.title),'DESCRIPTION:'+icsEscape(b.course+' · planned study block'),'END:VEVENT')}}
  return events.concat('END:VCALENDAR','').join('\r\n');
 }
 function calendarDate(value,tzid,targetZone){

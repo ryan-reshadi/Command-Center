@@ -18,7 +18,7 @@ export function validatePlan(body,now=Date.now()){
  if(!body||body.confirmed!==true||!Array.isArray(body.blocks)||body.blocks.length<1||body.blocks.length>49||typeof body.zone!=='string'||body.zone.length>80)throw Error('Invalid confirmed plan');
  try{new Intl.DateTimeFormat('en',{timeZone:body.zone})}catch{throw Error('Invalid time zone')}
  const ids=new Set(),result=[];
- for(const b of body.blocks){if(!b||typeof b.id!=='string'||b.id.length<1||b.id.length>256||typeof b.title!=='string'||!b.title.trim()||b.title.length>120||typeof b.date!=='string'||!validDay(b.date)||typeof b.start!=='string'||!validTime(b.start)||typeof b.end!=='string'||!validTime(b.end)||minute(b.end)<=minute(b.start)||minute(b.end)-minute(b.start)>420)throw Error('Invalid study block');
+ for(const b of body.blocks){if(!b||typeof b.id!=='string'||b.id.length<1||b.id.length>512||typeof b.title!=='string'||!b.title.trim()||b.title.length>120||typeof b.date!=='string'||!validDay(b.date)||typeof b.start!=='string'||!validTime(b.start)||typeof b.end!=='string'||!validTime(b.end)||minute(b.end)<=minute(b.start)||minute(b.end)-minute(b.start)>420)throw Error('Invalid study block');
  const days=(Date.parse(b.date+'T00:00:00Z')-now)/86400000;if(days< -2||days>14)throw Error('Study block date outside current planning horizon');
  const id=createHash('sha256').update(JSON.stringify([b.id,b.date,b.start,b.end,body.zone])).digest('hex');if(ids.has(id))throw Error('Duplicate study block');ids.add(id);
  result.push({id,summary:b.title.trim(),description:'Study block planned by Academic Command Center',start:{dateTime:b.date+'T'+b.start+':00',timeZone:body.zone},end:{dateTime:b.date+'T'+b.end+':00',timeZone:body.zone}})}

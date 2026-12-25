@@ -14,7 +14,7 @@ npm test — deterministic estimate, scheduling and calendar adapter tests
 - Browser-local persistence; fictional seed data, clear/export controls.
 - Responsive design and transparent connection status.
 
-The planner schedules from 16:00 local time in the exported file. It does not yet check calendar conflicts. Imports skip existing IDs to preserve user edits. Imported dates use the date encoded in DTSTART, not a full timezone-aware LMS sync. Demo data never leaves the browser. Optional signed-in private cloud workspaces can be loaded/saved explicitly.
+The planner uses recurring weekday/weekend windows, the current local time, manually entered commitments, and a configurable study block size. Calendar exports use exact displayed start/end times. It does not yet read external calendar conflicts. Metadata imports skip existing IDs. iCalendar imports update unchanged source fields and respect recognized timezones, while preserving user edits. Demo data never leaves the browser. Optional signed-in private cloud workspaces can be loaded/saved explicitly.
 
 Vision: docs/VISION.md. Provider implementation and production security plan: docs/INTEGRATIONS.md.
 
@@ -39,3 +39,6 @@ Calendar API enabled and production OAuth credentials configured by the owner/co
 ## School metadata import
 
 Use Connections to preview CSV/TSV titles, course and due dates; optional minutes, priority and external_id. Preview marks invalid rows and duplicates; apply only ready rows explicitly. AP Classroom metadata only, not assessment content. No school credentials, scraping or account connection. Canvas/Schoology calendar imports accept explicit source selection, valid civil dates or recognized timezone-aware date-times; all-day dates stay date-only. Same UID re-import updates unchanged source fields only, preserves edited title/date and user settings. Unknown custom timezone definitions are skipped. School records remain local until you explicitly save your account workspace.
+## Planner settings
+
+Default weekdays 4 PM–9 PM; weekends 10 AM–4 PM; adjustable daily capacity (including zero) and focus-block length (25/45/60 minutes). Add dated commitments to exclude their time windows. Today clips past time. The planner forecasts deadline misses separately from future carryover, warns about unscheduled work, and exports exactly the displayed blocks. Settings and commitments are part of the account snapshot when explicitly saved to cloud. Direct Google Calendar export accepts at most 49 blocks in a confirmed preview; use the .ics export for larger plans. External Google Calendar free/busy is not yet implemented.

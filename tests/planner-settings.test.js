@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultSettings,validatePlannerSettings,plannerAvailability,previewBlocks} from '../public/planner-settings.js';
+import {planV2} from '../public/planner-v2.js';
+import {ics} from '../public/core.js';
+import {validateWorkspace} from '../server/workspace.js';
+import {validatePlan} from '../server/calendar.js';
+test('planner settings persist and availability/commitments survive cloud validation',()=>{const settings={...defaultSettings(),weekdayStart:'14:00',weekdayEnd:'17:00',commitments:[{date:'2027-01-04',start:'14:15',end:'15:00'}]};const workspace=validateWorkspace({tasks:[],profiles:{},capacity:0,planner:settings});assert.deepEqual(workspace.planner,settings);assert.equal(workspace.capacity,0);assert.throws(()=>validatePlannerSettings({...settings,weekdayEnd:'12:00'}));assert.throws(()=>validatePlannerSettings({...settings,commitments:[{date:'2027-02-30',start:'10:00',end:'11:00'}]}))});
+test('actual planner times match both ICS and Google preview and long IDs accepted',()=>{const settings={...defaultSettings(),weekdayStart:'14:00',weekdayEnd:'17:00',commitments:[{date:'2027-01-04',start:'14:00',end:'15:00'}]};const task={id:'a'.repeat(300),title:'Practice',course:'Math',due:'2027-01-04',minutes:45,priority:2,done:false};const p=planV2([task],{},{startDate:'2027-01-04',days:1,capacity:60,availability:plannerAvailability(settings),commitments:settings.commitments,blockMinutes:settings.blockMinutes});const blocks=previewBlocks(p.schedule);assert.equal(blocks[0].start,'15:00');assert.equal(blocks[0].end,'15:45');assert.match(ics(p.schedule),/DTSTART:20270104T150000/);assert.match(ics(p.schedule),/DTEND:20270104T154500/);assert.equal(validatePlan({confirmed:true,zone:'America/Los_Angeles',blocks},Date.parse('2027-01-04T00:00:00Z'))[0].start.dateTime,'2027-01-04T15:00:00')});

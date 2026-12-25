@@ -1,3 +1,4 @@
+import {validatePlannerSettings} from '../public/planner-settings.js';
 import {createHash} from 'node:crypto';
 export const accountKey=sub=>createHash('sha256').update('google-account-v1:'+sub).digest('hex');
 export function dbConfig(env=process.env){
@@ -8,10 +9,10 @@ const plain=v=>v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null
 const safeKey=k=>!['__proto__','constructor','prototype'].includes(k);
 const day=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s};
 export function validateWorkspace(input){
- if(!plain(input)||!Array.isArray(input.tasks)||input.tasks.length>500||!plain(input.profiles)||!Number.isInteger(input.capacity)||input.capacity<15||input.capacity>420)throw Error('Invalid workspace');
+ if(!plain(input)||!Array.isArray(input.tasks)||input.tasks.length>500||!plain(input.profiles)||!Number.isInteger(input.capacity)||input.capacity<0||input.capacity>420)throw Error('Invalid workspace');
  const ids=new Set();const tasks=input.tasks.map(t=>{if(!plain(t)||!str(t.id,512)||ids.has(t.id)||!str(t.title,120)||!str(t.course,50)||!safeKey(t.course)||!day(t.due)||!Number.isInteger(t.minutes)||t.minutes<5||t.minutes>480||![1,2,3].includes(t.priority)||typeof t.done!=='boolean')throw Error('Invalid task');ids.add(t.id);const o={id:t.id,title:t.title,course:t.course,due:t.due,minutes:t.minutes,priority:t.priority,done:t.done};if(str(t.source,80))o.source=t.source;if(str(t.sourceUid,512))o.sourceUid=t.sourceUid;if(day(t.sourceDue))o.sourceDue=t.sourceDue;if(str(t.sourceTitle,120))o.sourceTitle=t.sourceTitle;return o});
  const entries=Object.entries(input.profiles);if(entries.length>200)throw Error('Too many profiles');const profiles=Object.create(null);for(const [k,v] of entries){if(!str(k,50)||!safeKey(k)||!plain(v)||!Number.isFinite(v.factor)||v.factor<.5||v.factor>2.5||!Number.isInteger(v.count)||v.count<0||v.count>100000)throw Error('Invalid profile');profiles[k]={factor:v.factor,count:v.count}}
- const clean={tasks,profiles,capacity:input.capacity};if(Buffer.byteLength(JSON.stringify(clean))>300000)throw Error('Workspace too large');return clean;
+ const clean={tasks,profiles,capacity:input.capacity};if(input.planner!==undefined)clean.planner=validatePlannerSettings(input.planner);if(Buffer.byteLength(JSON.stringify(clean))>300000)throw Error('Workspace too large');return clean;
 }
 export function validVersion(v){return Number.isSafeInteger(v)&&v>=0&&v<2147483647}
 import * as blobSDK from '@vercel/blob';

@@ -6,7 +6,7 @@ export function readGuest(storage,fallback){try{const r=JSON.parse(storage.getIt
 export function mergeWorkspace(primary,secondary){
  const known=new Set(primary.tasks.map(t=>t.id));const tasks=[...primary.tasks];let conflicts=0,added=0;
  for(const t of secondary.tasks){if(known.has(t.id)){conflicts++;continue}known.add(t.id);tasks.push(t);added++}
- return {state:{tasks,profiles:{...secondary.profiles,...primary.profiles},capacity:primary.capacity},added,conflicts};
+ return {state:{tasks,profiles:{...secondary.profiles,...primary.profiles},capacity:primary.capacity,...(primary.planner?{planner:primary.planner}:{})},added,conflicts};
 }
 export function decideCloud(record,remote){
  if(!remote.data)return {type:'empty',revision:remote.revision};
