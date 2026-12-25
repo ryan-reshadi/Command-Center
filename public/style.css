@@ -195,3 +195,15 @@ footer { color: var(--muted); font-size: 11px; margin: 30px 0; }
 }
 @media(max-width: 360px) { .header-actions { width: 100%; justify-content: space-between; } .overview-brief { padding: 18px; } .brief-copy h1 { font-size: 30px; } .stat { padding: 12px; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Course treatments are stable categories, always accompanied by the course name. */
+.tone-0{--course-accent:#4156d9;--course-bg:#e8edff;--course-text:#293c9e}
+.tone-1{--course-accent:#0e8c83;--course-bg:#dcf3ed;--course-text:#155d56}
+.tone-2{--course-accent:#c98027;--course-bg:#fff0d8;--course-text:#8b4618}
+.tone-3{--course-accent:#8f57b6;--course-bg:#f0e5fa;--course-text:#66378c}
+.tone-4{--course-accent:#c2547a;--course-bg:#fbe6ed;--course-text:#923b5c}
+.course-dot{display:inline-block;vertical-align:1px;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--course-accent,var(--cobalt))}
+.block{border-left-color:var(--course-accent,var(--cobalt));background:var(--course-bg,#e8edff);color:var(--course-text,#263786)}.block small{color:inherit}.block .block-course{margin-top:3px;font-size:10px;font-weight:650}.block.late{background:var(--coral-light);border-color:var(--coral)}
+.overview-brief{grid-template-columns:minmax(0,1fr) minmax(255px,390px);padding:clamp(22px,2.7vw,34px)}
+@media(max-width:800px){.overview-brief{grid-template-columns:1fr}}
+@media(max-width:650px){.overview-brief{padding:22px}.rail nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible;gap:4px;padding:0}.rail nav button{flex-direction:column;justify-content:center;gap:4px;padding:7px 2px;min-width:0;font-size:10px;white-space:nowrap;min-height:45px}.rail nav button svg{width:18px;height:18px}.rail nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:360px){.overview-brief{padding:18px}.rail{padding:12px 8px}.rail nav button{font-size:9px}}
