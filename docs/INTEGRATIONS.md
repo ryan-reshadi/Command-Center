@@ -10,3 +10,5 @@ Current implemented path: plan .ics download. User can import to Google Calendar
 
 ## Before enabling accounts
 Deploy a per-user datastore with access controls, tested claims and server-only secrets. Configure Google client safely via Vercel environment variables; never commit secrets. Require account deletion/export, retention limits, token rotation/revocation, no broad access. Use synthetic tests until the owner explicitly consents to real data access. No live Google login, calendar writes, or LMS OAuth claim until verified.
+
+Implemented optional Google identity endpoint: /api/auth-start, /api/auth-callback, /api/auth-session. Disabled until four documented environment variables set. The app stores no Google token; signed, HttpOnly, Secure, SameSite session cookie retains minimal identity only, and the browser UI shows status. Live integration and cross-user data isolation require deployment credentials and separate verification.

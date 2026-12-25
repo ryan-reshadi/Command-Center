@@ -1,0 +1,2 @@
+import {config,cookie,unseal,setCookie,noCache} from '../server/google-auth.js';
+export default function handler(req,res){noCache(res);const c=config();if(req.method==='POST'){if(!c||req.headers.origin!==c.origin)return res.status(403).end();res.setHeader('Set-Cookie',setCookie('acc-session','',0));return res.status(200).json({configured:true,user:null})}if(req.method!=='GET')return res.status(405).end();const session=c&&unseal(cookie(req,'__Host-acc-session'),c.signingKey);return res.status(200).json({configured:!!c,user:session?{name:session.name}:null})}
