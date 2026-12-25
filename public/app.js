@@ -222,7 +222,7 @@ $('#profile-toggle').addEventListener('click',e=>{if(booting||signingOut)e.preve
 document.addEventListener('click',e=>{if(!$('#profile-dropdown').contains(e.target))closeProfile()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#profile-dropdown').open){closeProfile();$('#profile-toggle').focus()}});
 $('#profile-connections').addEventListener('click',closeProfile);
-function render(){renderProfile();const p=getPlan(),open=sorted().filter(t=>!t.done),total=open.reduce((s,t)=>s+amount(t),0);
+function render(){renderProfile();const p=(view==="today"||view==="planner")?getPlan():null,open=view==="today"?sorted().filter(t=>!t.done):[],total=open.reduce((s,t)=>s+amount(t),0);
  $('#crumb').textContent={today:'Overview',assignments:'Assignments',planner:'Planner',insights:'Estimates',connections:'Connections'}[view];document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  let html='';
  if(view==='today'){
