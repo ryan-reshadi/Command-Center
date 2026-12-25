@@ -1,3 +1,4 @@
+import {civilParts,wallInstant,validDay,copyDeadline,sameSourceDeadline} from './deadlines.js';
 export const dateKey = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 export const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -25,31 +26,26 @@ export function ics(schedule){let events=['BEGIN:VCALENDAR','VERSION:2.0','PRODI
 }
 function calendarDate(value,tzid,targetZone){
  const m=value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);if(!m)return null;
- const civil=m.slice(1,4).join('-');const d=new Date(civil+'T00:00:00Z');if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==civil)return null;
- if(!m[4])return civil;if(+m[4]>23||+m[5]>59||+m[6]>59)return null;
- if(!m[7]&&!tzid)return civil; // Floating time preserves calendar date.
- try{
- const format=(date,zone)=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date).map(x=>[x.type,x.value]));
- const wall=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]);let instant=wall;
- if(!m[7]){for(let i=0;i<3;i++){const p=format(new Date(instant),tzid);const partial=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);if(partial===wall)break;instant+=wall-partial}const p=format(new Date(instant),tzid);if(Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)!==wall)return null}
- const p=format(new Date(instant),targetZone);return [p.year,p.month,p.day].join('-')
- }catch{return null} // Unknown TZID/custom VTIMEZONE unsupported.
+ const due=m.slice(1,4).join('-');if(!validDay(due))return null;
+ if(!m[4])return {due};if(+m[4]>23||+m[5]>59||+m[6]>59)return null;
+ const dueTime=m.slice(4,7).join(':');if(!m[7]&&!tzid)return {due,dueTime};
+ try{const dueZone=m[7]?'UTC':tzid;const instant=wallInstant(due,dueTime,dueZone);if(instant===null)return null;return {...civilParts(instant,targetZone),dueInstant:new Date(instant).toISOString(),dueZone}}catch{return null}
 }
 export function parseCanvasCalendar(raw,{source='Canvas',targetZone=Intl.DateTimeFormat().resolvedOptions().timeZone}={}){
  if(!['Canvas','Schoology'].includes(source))throw Error('Unknown calendar source');
  const unfolded=raw.replace(/\r?\n[ \t]/g,'');let dates=[];const seen=new Set();
  for(const event of unfolded.matchAll(/BEGIN:VEVENT\r?\n([\s\S]*?)END:VEVENT/g)){
- const fields={};let tzid;for(const line of event[1].split(/\r?\n/)){const i=line.indexOf(':');if(i>=0){const h=line.slice(0,i);const name=h.split(';')[0];fields[name]=line.slice(i+1);if(name==='DTSTART')tzid=h.match(/(?:^|;)TZID="?([^";]+)"?/i)?.[1]}}
- const due=calendarDate(fields.DTSTART||'',tzid,targetZone);if(!due||!fields.SUMMARY||fields.STATUS==='CANCELLED')continue;
+ const fields={};let tzid,depth=0;for(const line of event[1].split(/\r?\n/)){const i=line.indexOf(':');if(i>=0){const h=line.slice(0,i);const name=h.split(';')[0].toUpperCase();if(name==='BEGIN'){depth++;continue}if(name==='END'){depth=Math.max(0,depth-1);continue}if(depth)continue;fields[name]=line.slice(i+1);if(name==='DTSTART')tzid=h.match(/(?:^|;)TZID="?([^";]+)"?/i)?.[1]}}
+ const deadline=calendarDate(fields.DTSTART||'',tzid,targetZone);if(!deadline||!fields.SUMMARY||fields.STATUS==='CANCELLED')continue;
  const clean=s=>s.replace(/\\[nN]/g,' ').replace(/\\([,;\\])/g,'$1').trim().slice(0,120);
- const title=clean(fields.SUMMARY),uid=fields.UID;if(!title)continue;const id=source.toLowerCase()+'-'+(uid||due.replace(/-/g,'')+'-'+title);if(id.length>512||seen.has(id))continue;seen.add(id);
- dates.push({id,title,course:source,due,minutes:30,priority:2,done:false,source:source+' calendar',sourceUid:uid?.slice(0,512),sourceDue:due,sourceTitle:title});if(dates.length>=500)break}
+ const title=clean(fields.SUMMARY),uid=fields.UID,due=deadline.due;if(!title)continue;const id=source.toLowerCase()+'-'+(uid||due.replace(/-/g,'')+'-'+title);if(id.length>512||seen.has(id))continue;seen.add(id);
+ dates.push(copyDeadline({id,title,course:source,...deadline,minutes:30,priority:2,done:false,source:source+' calendar',sourceUid:uid?.slice(0,512),sourceTitle:title},deadline,'source'));if(dates.length>=500)break}
  return dates;
 }
 export function mergeCalendarImports(existing,incoming,max=500){
  const tasks=existing.map(t=>({...t})),indices=new Map(tasks.map((t,i)=>[t.id,i]));let added=0,updated=0,unchanged=0,overflow=0;
  for(const t of incoming){const i=indices.get(t.id);if(i===undefined){if(tasks.length>=max){overflow++;continue}indices.set(t.id,tasks.length);tasks.push(t);added++;continue}const old=tasks[i];if(old.source!==t.source){unchanged++;continue}
- const next={...old,sourceDue:t.sourceDue,sourceTitle:t.sourceTitle,sourceUid:t.sourceUid};if(old.sourceDue===old.due)next.due=t.due;if(old.sourceTitle===old.title)next.title=t.title;
+ const next=copyDeadline({...old,sourceTitle:t.sourceTitle,sourceUid:t.sourceUid},t,'source');if(sameSourceDeadline(old))copyDeadline(next,t);if(old.sourceTitle===old.title)next.title=t.title;
  if(JSON.stringify(next)!==JSON.stringify(old)){tasks[i]=next;updated++}else unchanged++}
  return {tasks,added,updated,unchanged,overflow}
 }

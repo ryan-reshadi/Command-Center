@@ -1,3 +1,4 @@
+import {normalizeTime} from './deadlines.js';
 /**
  * Local assignment metadata import. No network, credentials, HTML parsing, or
  * assessment content. CSV/TSV must have title,course,due; optional minutes,
@@ -5,7 +6,7 @@
  */
 export const MANUAL_IMPORT_SOURCES = Object.freeze(['AP Classroom','Canvas','Schoology','Manual']);
 const MAX_BYTES=1_000_000, MAX_RECORDS=501;
-const required=['title','course','due'], allowed=new Set([...required,'minutes','priority','external_id']);
+const required=['title','course','due'], allowed=new Set([...required,'minutes','priority','external_id','due_time']);
 const reserved=new Set(['__proto__','constructor','prototype']);
 const clean=s=>s.normalize('NFC').replace(/[\t\r\n]+/g,' ').trim();
 const safeText=s=>!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(s);
@@ -87,7 +88,7 @@ export function parseManualImport(raw,{source='AP Classroom',existingTasks=[],fo
   if(!parsed.length)return fatal('No header found. Expected title, course, due.');
   const header=parsed[0].fields.map(v=>v.trim().toLowerCase());
   if(header.some(v=>!allowed.has(v))||new Set(header).size!==header.length||required.some(v=>!header.includes(v)))
-    return fatal('Header must contain title, course, due; optional minutes, priority, external_id. Unknown or duplicate columns are not allowed.');
+    return fatal('Header must contain title, course, due; optional minutes, priority, external_id, due_time. Unknown or duplicate columns are not allowed.');
   const seen=new Set(existingTasks.map(t=>t.id));
   for(const row of parsed.slice(1)){
     const invalid=message=>{const e={line:row.line,message};result.errors.push(e);result.rows.push({...e,status:'invalid'})};
@@ -98,7 +99,7 @@ export function parseManualImport(raw,{source='AP Classroom',existingTasks=[],fo
     if(!v.course||v.course.length>50||reserved.has(v.course)){invalid('Course must contain 1–50 characters and not be a reserved key.');continue}
     const due=normalizeManualDue(v.due);
     if(!due){invalid('Due date must be a real date in YYYY-MM-DD or M/D/YYYY format.');continue}
-    if(v.minutes&&(!/^\d+$/.test(v.minutes)||+v.minutes<5||+v.minutes>480)){invalid('Minutes must be a whole number from 5 to 480.');continue}
+    const dueTime=v.due_time?normalizeTime(v.due_time):null;if(v.due_time&&!dueTime){invalid('Due time must use 24-hour HH:mm or HH:mm:ss.');continue}if(v.minutes&&(!/^\d+$/.test(v.minutes)||+v.minutes<5||+v.minutes>480)){invalid('Minutes must be a whole number from 5 to 480.');continue}
     if(v.priority&&!/^[123]$/.test(v.priority)){invalid('Priority must be 1, 2 or 3.');continue}
     if(v.external_id&&v.external_id.length>128){invalid('External ID must be at most 128 characters.');continue}
     // An explicit ID remains stable over reschedules. Otherwise include due date
@@ -108,7 +109,7 @@ export function parseManualImport(raw,{source='AP Classroom',existingTasks=[],fo
       'metadata:'+titleKey.length+':'+titleKey+':'+courseKey.length+':'+courseKey+':'+due;
     const id='metadata:'+source+':'+sourceUid;
     if(id.length>256){invalid('Combined identity is too long; specify an external_id.');continue}
-    const task={id,title:v.title,course:v.course,due,minutes:+(v.minutes||30),priority:+(v.priority||2),done:false,source,sourceUid,sourceDue:due,sourceTitle:v.title};
+    const task={id,title:v.title,course:v.course,due,minutes:+(v.minutes||30),priority:+(v.priority||2),done:false,source,sourceUid,sourceDue:due,sourceTitle:v.title,...(dueTime?{dueTime,sourceDueTime:dueTime}:{})};
     if(seen.has(id)){
       const d={line:row.line,message:'Duplicate source identity. Existing/first entry preserved.',task};
       result.duplicates.push(d);result.rows.push({...d,status:'duplicate'});continue;

@@ -1,3 +1,4 @@
+import {deadline,compareDeadlines,lateMinutesForBlock,normalizeTime,validInstant,validZone,browserZone} from './deadlines.js';
 import {dateKey,estimate} from './core.js';
 
 const isoDay=/^\d{4}-\d{2}-\d{2}$/;
@@ -85,8 +86,8 @@ function commitmentMap(input){
 export function planV2(tasks,profiles={},options={}){
  if(!object(options))throw new Error('Planner options must be an object.');
  const {capacity=120,startDate=dateKey(new Date()),days=7,availability=DEFAULT_AVAILABILITY,
-   commitments=[],blockMinutes=45,notBefore=null}=options;
- requireInt(capacity,0,420,'Daily capacity');
+   commitments=[],blockMinutes=45,notBefore=null,timeZone=browserZone()}=options;
+ if(!validZone(timeZone))throw Error('Invalid planner time zone.');requireInt(capacity,0,420,'Daily capacity');
  requireInt(days,1,31,'Planning horizon');
  if(![25,45,60].includes(blockMinutes))throw new Error('Block length must be 25, 45 or 60 minutes.');
  if(!validDay(startDate))throw new Error('Start date must be a real YYYY-MM-DD date.');
@@ -103,13 +104,13 @@ export function planV2(tasks,profiles={},options={}){
    if(!object(t)||typeof t.id!=='string'||!t.id.trim()||t.id.length>512||seen.has(t.id)||
      typeof t.title!=='string'||!t.title.trim()||t.title.length>120||typeof t.course!=='string'||!t.course.trim()||t.course.length>50||
      reserved.has(t.course)||!validDay(t.due)||!Number.isInteger(t.minutes)||t.minutes<5||t.minutes>480||
-     ![1,2,3].includes(t.priority)||typeof t.done!=='boolean')throw new Error('Invalid or duplicate task.');
+     ![1,2,3].includes(t.priority)||typeof t.done!=='boolean'||(t.dueTime!==undefined&&!normalizeTime(t.dueTime))||(t.dueInstant!==undefined&&!validInstant(t.dueInstant)))throw new Error('Invalid or duplicate task.');
    seen.add(t.id);
    if(t.done)continue;
    const total=estimate(t.minutes,own(profiles,t.course)?{[t.course]:profiles[t.course]}:{},t.course);
-   remaining.push({...t,total,left:total,lateMinutes:0});
+   const cutoff=deadline(t,timeZone);remaining.push({...t,cutoff,total,left:total,lateMinutes:0});
  }
- remaining.sort((a,b)=>a.due.localeCompare(b.due)||b.priority-a.priority||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));
+ remaining.sort((a,b)=>a.cutoff.due.localeCompare(b.cutoff.due)||(a.cutoff.dueTime||"24:00:00").localeCompare(b.cutoff.dueTime||"24:00:00")||(a.cutoff.instant??0)-(b.cutoff.instant??0)||b.priority-a.priority||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));
  const schedule=[];
  for(let i=0;i<days;i++){
    const date=shift(startDate,i),weekday=new Date(date+'T00:00:00Z').getUTCDay();
@@ -125,19 +126,19 @@ export function planV2(tasks,profiles={},options={}){
        const t=remaining.find(t=>t.left>0);
        if(!t)break;
        const duration=Math.min(t.left,slot.end-cursor,capacity-used,blockMinutes);
-       const late=date>t.due;
-       blocks.push({id:t.id,title:t.title,course:t.course,duration,late,start:display(cursor),end:display(cursor+duration)});
+       const lateMinutes=lateMinutesForBlock(t,date,display(cursor),display(cursor+duration),timeZone),late=lateMinutes>0;
+       blocks.push({id:t.id,title:t.title,course:t.course,duration,late,lateMinutes,start:display(cursor),end:display(cursor+duration)});
        t.left-=duration;
-       if(late)t.lateMinutes+=duration;
+       if(late)t.lateMinutes+=lateMinutes;
        used+=duration;cursor+=duration;
      }
    }
    schedule.push({date,blocks,used,availableMinutes,capacity:Math.min(capacity,availableMinutes),freeWindows:free.map(x=>({start:display(x.start),end:display(x.end)}))});
  }
- const unscheduled=remaining.filter(t=>t.left>0).map(t=>({...t,deadlineInHorizon:t.due<=endDate}));
- const lateTasks=remaining.filter(t=>t.lateMinutes>0||t.left>0&&t.due<=endDate).map(t=>({
-   id:t.id,title:t.title,course:t.course,due:t.due,lateMinutes:t.lateMinutes,
-   unscheduledMinutes:t.left,deadlineInHorizon:t.due<=endDate,missedDeadline:true
+ const unscheduled=remaining.filter(t=>t.left>0).map(t=>({...t,deadlineInHorizon:t.cutoff.due<=endDate}));
+ const lateTasks=remaining.filter(t=>t.lateMinutes>0||t.left>0&&t.cutoff.due<=endDate).map(t=>({
+   id:t.id,title:t.title,course:t.course,due:t.cutoff.due,dueTime:t.cutoff.dueTime,lateMinutes:t.lateMinutes,
+   unscheduledMinutes:t.left,deadlineInHorizon:t.cutoff.due<=endDate,missedDeadline:true
  }));
  return {schedule,unscheduled,late:schedule.flatMap(d=>d.blocks.filter(b=>b.late)).length,lateTasks};
 }
