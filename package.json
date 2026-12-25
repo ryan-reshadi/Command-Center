@@ -1,1 +1,1 @@
-{"name":"academic-command-center","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node --check public/app.js && node --check public/core.js"}}
+{"name":"academic-command-center","version":"0.1.0","private":true,"type":"module","scripts":{"test":"node --test","build":"node --check public/app.js && node --check public/core.js"},"dependencies":{"@vercel/blob":"3.0.1"}}
