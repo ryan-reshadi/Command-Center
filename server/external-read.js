@@ -27,8 +27,8 @@ export function accessFrom(req,c,session,name){
  return value&&value.sub===session.sub&&same(value.binding,session.binding)&&typeof value.access==='string'?value:null;
 }
 export class ReadError extends Error{constructor(status=502){super(status===401?'Connection expired. Reconnect first.':status===403?'Provider denied read access. Check the authorized permissions.':status===429?'Provider rate limit. Try later.':'Could not read provider data. No assignments were imported.');this.status=status}}
-export async function readJSON(url,access,fetcher=fetch,deadline=Date.now()+20000){
- let response;try{const left=deadline-Date.now();if(left<=0)throw Error();response=await fetcher(url,{method:'GET',headers:{Authorization:'Bearer '+access,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(Math.max(1,Math.min(8000,left)))});}catch{throw new ReadError()}
+export async function readJSON(url,access,fetcher=fetch,deadline=Date.now()+20000,accept='application/json'){
+ let response;try{const left=deadline-Date.now();if(left<=0)throw Error();response=await fetcher(url,{method:'GET',headers:{Authorization:'Bearer '+access,Accept:accept},redirect:'error',signal:AbortSignal.timeout(Math.max(1,Math.min(8000,left)))});}catch{throw new ReadError()}
  if(!response.ok)throw new ReadError([401,403,429].includes(response.status)?response.status:502);
  try{return {body:await response.json(),headers:response.headers}}catch{throw new ReadError()}
 }
