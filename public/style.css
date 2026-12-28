@@ -214,3 +214,8 @@ footer { color: var(--muted); font-size: 11px; margin: 30px 0; }
 .auto-sync-option label{display:flex;align-items:flex-start;gap:9px;font-weight:600;margin:0 0 8px}
 .auto-sync-option input[type=checkbox]{width:auto;flex:none;margin:3px 0 0;accent-color:var(--cobalt)}
 .auto-sync-option .sub{margin:4px 0;overflow-wrap:anywhere}
+/* Static layout declarations keep the CSP free of inline-style exceptions. */
+#calendar-items { max-height: 260px; overflow: auto; padding-left: 20px; }
+#manual-text { width: 100%; }
+#manual-results, #commitment-import-results { max-height: 220px; overflow: auto; }
+.commitments-heading { margin-top: 20px; }
