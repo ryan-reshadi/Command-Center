@@ -219,3 +219,5 @@ footer { color: var(--muted); font-size: 11px; margin: 30px 0; }
 #manual-text { width: 100%; }
 #manual-results, #commitment-import-results { max-height: 220px; overflow: auto; }
 .commitments-heading { margin-top: 20px; }
+
+.visit-analytics { margin: 1rem auto; padding: .75rem 1rem; border: 1px solid #aebcbd; border-radius: .75rem; max-width: 720px; font-size: .85rem; }

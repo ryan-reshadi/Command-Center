@@ -1,3 +1,4 @@
+import {mountVisitAnalytics} from './visit-analytics.js';
 import {createExternalImport} from './external-import.js';
 import {parseBackup,previewBackup,exportBackup} from './backup-import.js';
 import {validateWorkspace} from './workspace-schema.js';
@@ -300,7 +301,7 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='ics-import'){const file=e.target.files[0],g=generation,source=$('#ics-source').value;if(!file)return;if(file.size>2e6){notify('Choose a calendar file under 2 MB.');return}try{const raw=await file.text();if(g!==generation||view!=='connections')return;const incoming=parseCanvasCalendar(raw,{source});const m=mergeCalendarImports(state.tasks,incoming);if(!m.added&&!m.updated){notify('No new calendar changes found.');return}if(confirm('Add '+m.added+' calendar items and review '+m.updated+' source metadata/due-date updates? Your estimates, completion, and edited titles/dates remain. '+(m.overflow?m.overflow+' rows exceed the workspace limit.':''))&&g===generation){state.tasks=m.tasks;save();render();notify(m.added+' added, '+m.updated+' updated.')}}catch{notify('Could not read that calendar file.')}}
 });
 $('#add').disabled=true;$('#content').textContent='Loading workspace.';
-async function start(){try{const r=await fetch('/api/auth-session',{cache:'no-store'});if(r.ok)auth=await r.json()}catch{}finally{switchAccount(auth.user);booting=false;$('#add').disabled=false;persist();render();refreshCalendar()}}
+async function start(){let verifiedGuest=false;try{const r=await fetch('/api/auth-session',{cache:'no-store'});if(r.ok){auth=await r.json();verifiedGuest=auth.configured===true&&auth.user===null}}catch{}finally{switchAccount(auth.user);booting=false;$('#add').disabled=false;persist();render();refreshCalendar();if(verifiedGuest)mountVisitAnalytics('academic-command-center-zeta.vercel.app',{eligible:()=>!booting&&!account&&!auth.user&&view==='today'})}}
 async function refreshCalendar(){const g=generation;try{const r=await fetch('/api/calendar',{cache:'no-store'});if(r.ok){const v=await r.json();if(g!==generation)return;calendar=v;if(view==='planner'||view==='connections')render()}}catch{}} start();
 let identityChecking=false;
 async function checkIdentity(){if(booting||identityChecking||signingOut)return;identityChecking=true;const checkedGeneration=generation;try{const r=await fetch('/api/auth-session',{cache:'no-store'});if(!r.ok)return;const v=await r.json();if(signingOut||generation!==checkedGeneration)return;if((v.user?.workspaceKey||null)!==account){auth=v;calendar={configured:false,connected:false,hasCalendar:false};switchAccount(v.user);render();refreshCalendar()}}catch{}finally{identityChecking=false}}
