@@ -263,7 +263,34 @@ if(b.id==='commitment-import-open'){resetCommitmentImport();commitmentDialog().s
 if(b.id==='commitment-import-close'){commitmentDialog().close();resetCommitmentImport();return}
 if(b.id==='commitment-import-preview'&&commitmentRaw){const result=buildCommitmentPreview();commitmentPreview={generation,serialized:JSON.stringify(result.additions)};showCommitmentPreview(result);return}
 if(b.id==='commitment-import-apply'&&commitmentRaw&&commitmentPreview?.generation===generation){const result=buildCommitmentPreview();if(result.error||!result.canApply||JSON.stringify(result.additions)!==commitmentPreview.serialized){commitmentPreview={generation,serialized:JSON.stringify(result.additions)};showCommitmentPreview(result);notify('Calendar or commitments changed. Review again.');return}try{state.planner=validatePlannerSettings({...getSettings(state.planner),commitments:result.merged});save();commitmentDialog().close();resetCommitmentImport();render();notify(result.additions.length+' busy intervals added')}catch{notify('Could not apply calendar import. Existing commitments preserved.')}return}
-if(b.id==='csv-map-open'){resetCsvMap();$('#csv-map-dialog').showModal();return}if(b.id==='manual-open'){manualPreview=null;$('#manual-source').innerHTML=MANUAL_IMPORT_SOURCES.map(s=>'<option>'+esc(s)+'</option>').join('');$('#manual-text').value='';$('#manual-file').value='';$('#manual-results').innerHTML='';$('#manual-apply').disabled=true;$('#manual-dialog').showModal();return}if(b.id==='manual-close'){$('#manual-dialog').close();manualPreview=null;return}if(b.id==='manual-preview'){const raw=$('#manual-text').value;const source=$('#manual-source').value;const p=parseManualImport(raw,{source,existingTasks:state.tasks});manualPreview={raw,source,generation};$('#manual-results').innerHTML='<p>'+p.tasks.length+' ready · '+p.errors.length+' errors · '+p.duplicates.length+' duplicates</p><ul>'+p.rows.map(row=>'<li>Line '+esc(row.line)+' · '+esc(row.status)+' · '+esc(row.task?.title||row.message||'')+(row.task?' · '+esc(deadlineLabel(row.task)):'')+(row.message&&row.task?' · '+esc(row.message):'')+'</li>').join('')+p.errors.filter(e=>!p.rows.some(r=>r.line===e.line&&r.status==='invalid')).map(e=>'<li>'+esc(e.message)+'</li>').join('')+'</ul>';$('#manual-apply').disabled=!p.tasks.length||state.tasks.length+p.tasks.length>500;return}if(b.id==='manual-apply'&&manualPreview&&manualPreview.generation===generation){const p=parseManualImport(manualPreview.raw,{source:manualPreview.source,existingTasks:state.tasks});if(!p.tasks.length||state.tasks.length+p.tasks.length>500){notify('Nothing to add, or workspace exceeds 500 assignments.');return}state.tasks.push(...p.tasks);save();manualPreview=null;$('#manual-dialog').close();render();notify(p.tasks.length+' assignments imported locally.');return}
+if(b.id==='csv-map-open'){resetCsvMap();$('#csv-map-dialog').showModal();return}if(b.id==='manual-open'){
+ manualPreview=null;
+ $('#manual-source').innerHTML=MANUAL_IMPORT_SOURCES.map(s=>'<option>'+esc(s)+'</option>').join('');
+ $('#manual-text').value='';$('#manual-file').value='';$('#manual-results').replaceChildren();
+ $('#manual-apply').disabled=true;$('#manual-dialog').showModal();return
+}
+if(b.id==='manual-close'){$('#manual-dialog').close();manualPreview=null;return}
+if(b.id==='manual-preview'){
+ const raw=$('#manual-text').value,source=$('#manual-source').value;
+ const p=parseManualImport(raw,{source,existingTasks:state.tasks});
+ manualPreview={raw,source,generation};
+ const conflicts=p.duplicates.filter(row=>row.status==='conflict').length;
+ const summary=p.tasks.length+' ready · '+p.errors.length+' errors · '+(p.duplicates.length-conflicts)+' duplicates · '+conflicts+' conflicts';
+ const items=p.rows.map(row=>{
+   const t=row.task;
+   const details=t?[t.title,t.course,t.due+' '+(t.dueTime?t.dueTime+' local':'all day'),t.minutes+' min','Priority '+t.priority].join(' · '):'';
+   return '<li>'+[('Line '+row.line),row.status,details,row.message].filter(Boolean).map(esc).join(' · ')+'</li>';
+ });
+ for(const e of p.errors)if(!p.rows.some(r=>r.line===e.line&&r.status==='invalid'))items.push('<li>'+esc(e.message)+'</li>');
+ $('#manual-results').innerHTML='<p>'+esc(source)+' · '+summary+'</p><ul>'+items.join('')+'</ul>';
+ $('#manual-apply').disabled=!p.tasks.length||state.tasks.length+p.tasks.length>500;
+ return
+}
+if(b.id==='manual-apply'&&manualPreview&&manualPreview.generation===generation){
+ const p=parseManualImport(manualPreview.raw,{source:manualPreview.source,existingTasks:state.tasks});
+ if(!p.tasks.length||state.tasks.length+p.tasks.length>500){notify('Nothing to add, or workspace exceeds 500 assignments.');return}
+ state.tasks.push(...p.tasks);save();manualPreview=null;$('#manual-dialog').close();render();notify(p.tasks.length+' assignments imported locally.');return
+}
 if(b.id==='cloud-read'){await manualReadCloud();return}if(b.id==='cloud-save'){await manualSaveCloud();return}if(b.id==='cloud-replace'){resolveCloud(false);return}if(b.id==='cloud-merge'){resolveCloud(true);return}if(b.id==='guest-import'&&account){const guest=readGuest(localStorage,blank);const m=mergeWorkspace(state,{...guest,profiles:{}});if(m.state.tasks.length>500){notify('Guest copy exceeds 500 assignments.');return}if(confirm('Copy '+m.added+' guest tasks to this account? '+m.conflicts+' matching IDs stay unchanged. Guest copy remains separate.')){state=m.state;save();render();notify(m.added+' guest tasks copied. '+(autoSync.status().enabled?'Automatic sync may upload these tasks.':'Save to cloud when ready.'))}return}
 if(b.id==='sign-out'||b.id==='profile-logout'){await logout();return}
 if(b.id==='calendar-disconnect'){try{const r=await fetch('/api/calendar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disconnect:true})});if(!r.ok)throw Error();calendar=await r.json();render();notify('Disconnected locally. Existing calendar events remain.')}catch{notify('Could not disconnect. Try again.')}return}
@@ -297,7 +324,18 @@ document.addEventListener('change',async e=>{
  if(e.target.id==='manual-source'){manualPreview=null;$('#manual-apply').disabled=true}
  if(e.target.id==='commitment-all-day'){commitmentPreview=null;$('#commitment-import-apply').disabled=true;$('#commitment-import-results').textContent='Preview again to apply the current options.';return}
  if(e.target.id==='commitment-import-file'){const file=e.target.files[0],g=generation;commitmentRaw=null;commitmentPreview=null;$('#commitment-import-preview').disabled=true;$('#commitment-import-apply').disabled=true;if(!file)return;if(file.size>2e6){notify('Choose an .ics file under 2 MB.');return}try{const raw=await file.text();if(g!==generation||!commitmentDialog().open)return;commitmentRaw=raw;$('#commitment-import-preview').disabled=false;$('#commitment-import-results').textContent='File ready. Select Preview busy times.'}catch{notify('Could not read the calendar file.')}return}
- if(e.target.id==='manual-file'){const f=e.target.files[0],g=generation;if(!f)return;if(f.size>1e6){notify('Choose a CSV/TSV file under 1 MB.');return}try{const raw=await f.text();if(g!==generation||!$('#manual-dialog').open)return;$('#manual-text').value=raw;manualPreview=null;$('#manual-apply').disabled=true}catch{notify('Could not read the file.')}return}
+ if(e.target.id==='manual-file'){
+  const f=e.target.files[0],g=generation;
+  manualPreview=null;$('#manual-apply').disabled=true;$('#manual-results').replaceChildren();$('#manual-text').value='';
+  if(!f)return;
+  if(f.size>1e6){$('#manual-results').textContent='Choose a CSV/TSV file under 1 MB.';return}
+  try{
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+   if(g!==generation||!$('#manual-dialog').open||f!==$('#manual-file').files[0]||$('#manual-text').value)return;
+   $('#manual-text').value=raw;
+  }catch{if(f===$('#manual-file').files[0])$('#manual-results').textContent='Could not read the file. Use UTF-8 CSV or TSV.'}
+  return
+ }
  if(e.target.id==='ics-import'){const file=e.target.files[0],g=generation,source=$('#ics-source').value;if(!file)return;if(file.size>2e6){notify('Choose a calendar file under 2 MB.');return}try{const raw=await file.text();if(g!==generation||view!=='connections')return;const incoming=parseCanvasCalendar(raw,{source});const m=mergeCalendarImports(state.tasks,incoming);if(!m.added&&!m.updated){notify('No new calendar changes found.');return}if(confirm('Add '+m.added+' calendar items and review '+m.updated+' source metadata/due-date updates? Your estimates, completion, and edited titles/dates remain. '+(m.overflow?m.overflow+' rows exceed the workspace limit.':''))&&g===generation){state.tasks=m.tasks;save();render();notify(m.added+' added, '+m.updated+' updated.')}}catch{notify('Could not read that calendar file.')}}
 });
 $('#add').disabled=true;$('#content').textContent='Loading workspace.';

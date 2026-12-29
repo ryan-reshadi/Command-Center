@@ -37,6 +37,8 @@ Calendar API enabled and production OAuth credentials configured by the owner/co
 6. Connect Calendar separately; inspect and confirm a fictional study block, then check only the dedicated study calendar.
 
 ## School metadata import
+In Connections, use **Review CSV / TSV** and choose **Manual** for study or milestone exports. Use the same source for every import. A blank due time means all day. Preview shows local times, courses, minutes and priorities. Repeated identities are skipped. If matching rows disagree, none of those rows are added. A saved assignment always keeps its own edits and completion. Applying tasks has no effect on a separate study deck or application.
+
 
 Use Connections to preview CSV/TSV titles, course and due dates; optional minutes, priority and external_id. Preview marks invalid rows and duplicates; apply only ready rows explicitly. AP Classroom metadata only, not assessment content. No school credentials, scraping or account connection. Canvas/Schoology calendar imports accept explicit source selection, valid civil dates or recognized timezone-aware date-times; all-day dates stay date-only. Same UID re-import updates unchanged source fields only, preserves edited title/date and user settings. Unknown custom timezone definitions are skipped. School records remain local until you explicitly save your account workspace.
 ## Planner settings

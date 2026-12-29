@@ -217,6 +217,9 @@ footer { color: var(--muted); font-size: 11px; margin: 30px 0; }
 /* Static layout declarations keep the CSP free of inline-style exceptions. */
 #calendar-items { max-height: 260px; overflow: auto; padding-left: 20px; }
 #manual-text { width: 100%; }
+#manual-dialog { overflow-wrap: anywhere; }
+#manual-results ul { padding-left: 1.2em; }
+#manual-results li { margin-bottom: .6em; }
 #manual-results, #commitment-import-results { max-height: 220px; overflow: auto; }
 .commitments-heading { margin-top: 20px; }
 

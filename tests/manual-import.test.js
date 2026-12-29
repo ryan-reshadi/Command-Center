@@ -3,6 +3,28 @@ import assert from 'node:assert/strict';
 import {parseManualImport,normalizeManualDue} from '../public/manual-import.js';
 
 const head='title,course,due,minutes,priority,external_id\n';
+test('conflicting external IDs block the whole group in either order, not other tasks',()=>{
+ const h=head.trim()+',due_time\n';
+ const base='Review,Math,2027-01-09,15,2,study-abc,00:00';
+ const good='Other,Art,2027-01-09,15,1,study-xyz,';
+ for(const changed of [base.replace('Math','Art'),base.replace('00:00',''),base.replace('15','30'),base.replace('09','10')]){
+  for(const rows of [[base,good,base,changed],[changed,good,base,base]]){
+   const result=parseManualImport(h+rows.join('\n'),{source:'Manual'});
+   assert.deepEqual(result.rows.map(r=>r.status),['conflict','ready','conflict','conflict']);
+   assert.deepEqual(result.tasks.map(t=>t.title),['Other']);
+   assert.equal(result.tasks[0].dueTime,undefined);
+  }
+ }
+ const first=parseManualImport(h+base+'\n'+base+':00',{source:'Manual'});
+ assert.equal(first.tasks.length,1);
+ assert.equal(first.duplicates[0].status,'duplicate');
+ const saved={...first.tasks[0],done:true};
+ const next=parseManualImport(h+base.replace('Math','Art'),{source:'Manual',existingTasks:[saved]});
+ assert.equal(next.tasks.length,0);
+ assert.equal(next.rows[0].status,'conflict');
+ assert.equal(saved.done,true);
+ assert.equal(saved.course,'Math');
+});
 test('CSV quoted commas, CRLF, doubled quote, BOM and null optional fields',()=>{
  const r=parseManualImport('\ufeff'+head.replace('\n','\r\n')+'"Quiz ""B"", Unit 4",Physics,2027-01-06,,,a1\r\n');
  assert.equal(r.format,'csv');assert.equal(r.errors.length,0);

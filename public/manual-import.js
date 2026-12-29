@@ -89,7 +89,8 @@ export function parseManualImport(raw,{source='AP Classroom',existingTasks=[],fo
   const header=parsed[0].fields.map(v=>v.trim().toLowerCase());
   if(header.some(v=>!allowed.has(v))||new Set(header).size!==header.length||required.some(v=>!header.includes(v)))
     return fatal('Header must contain title, course, due; optional minutes, priority, external_id, due_time. Unknown or duplicate columns are not allowed.');
-  const seen=new Set(existingTasks.map(t=>t.id));
+  const existing=new Map(existingTasks.map(t=>[t.id,t]));
+  const groups=new Map();
   for(const row of parsed.slice(1)){
     const invalid=message=>{const e={line:row.line,message};result.errors.push(e);result.rows.push({...e,status:'invalid'})};
     if(row.fields.length!==header.length){invalid('Column count does not match header.');continue}
@@ -110,11 +111,31 @@ export function parseManualImport(raw,{source='AP Classroom',existingTasks=[],fo
     const id='metadata:'+source+':'+sourceUid;
     if(id.length>256){invalid('Combined identity is too long; specify an external_id.');continue}
     const task={id,title:v.title,course:v.course,due,minutes:+(v.minutes||30),priority:+(v.priority||2),done:false,source,sourceUid,sourceDue:due,sourceTitle:v.title,...(dueTime?{dueTime,sourceDueTime:dueTime}:{})};
-    if(seen.has(id)){
-      const d={line:row.line,message:'Duplicate source identity. Existing/first entry preserved.',task};
-      result.duplicates.push(d);result.rows.push({...d,status:'duplicate'});continue;
+    const entry={line:row.line,status:'ready',task};
+    result.rows.push(entry);
+    if(!groups.has(id))groups.set(id,[]);
+    groups.get(id).push(entry);
+  }
+  // Classify the whole identity before offering any row. A contradictory row
+  // later in the file must also disqualify the first, regardless of order.
+  for(const [id,entries] of groups){
+    const saved=existing.get(id), first=saved||entries[0].task;
+    const fields=['title','course','due','dueTime','minutes','priority'];
+    const changed=fields.filter(k=>entries.some(({task})=>{
+      if(first[k]===task[k])return false;
+      // Fallback IDs deliberately ignore case for both title and course.
+      return !(task.sourceUid.startsWith('metadata:') && (k==='title'||k==='course') &&
+        first[k]?.toLowerCase()===task[k].toLowerCase());
+    }));
+    if(!saved&&!changed.length)result.tasks.push(first);
+    for(const entry of entries){
+      if(!saved&&!changed.length&&entry===entries[0])continue;
+      entry.status=changed.length?'conflict':'duplicate';
+      entry.message=changed.length
+        ? 'Same identity, different '+changed.join(', ')+'. '+(saved?'Saved assignment kept.':'All matching rows skipped.')
+        : 'Duplicate source identity. Existing/first entry preserved.';
+      result.duplicates.push(entry);
     }
-    seen.add(id);result.tasks.push(task);result.rows.push({line:row.line,status:'ready',task});
   }
   if(!parsed.slice(1).length)result.errors.push({line:null,message:'No assignment rows found.'});
   return result;
